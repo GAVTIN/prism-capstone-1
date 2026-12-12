@@ -2,16 +2,16 @@
 
 Prism sits between your teams and your model providers. Teams send OpenAI-style requests with a **virtual key**; Prism enforces what that key may do, answers repeats from a **semantic cache**, routes each request to the cheapest model that can handle it, **fails over** when a provider misbehaves, and records every request so spend can be audited to the last digit.
 
-Built for the Airtribe capstone (AI First Software Developer, Node.js track). The pack's original brief is in [`PRISM_PROBLEM_STATEMENT.md`](PRISM_PROBLEM_STATEMENT.md) and its README is kept at [`docs/PACK_README.md`](docs/PACK_README.md).
+Built for the Airtribe capstone (AI First Software Developer, Node.js track). The pack's original brief is in `PRISM_PROBLEM_STATEMENT.md` and its README is kept at `docs/PACK_README.md`.
 
 ## What it does
 
 | Capability | How it behaves |
-|---|---|
+| --- | --- |
 | **OpenAI-compatible endpoint** | `POST /v1/chat/completions`, streaming and non-streaming, with `x-prism-provider`, `x-prism-cache`, `x-prism-fallback` and `x-prism-cost-usd` on every response |
 | **Virtual keys** | Per-key model allowlist, requests/min (sliding window), tokens/min, monthly USD budget; hashed at rest, shown once, rotatable |
 | **Routing and failover** | `fast` / `smart` aliases with provider chains; transient errors retry in place with backoff, a down or slow provider is failed over, a per-provider circuit breaker skips known-bad providers |
-| **`auto` model** | Scores how hard a prompt is (not how long) and picks the cheap or strong tier; every decision is logged with its reason |
+| `auto` **model** | Scores how hard a prompt is (not how long) and picks the cheap or strong tier; every decision is logged with its reason |
 | **Semantic cache** | Per-key, conversation-aware, TTL + size-bounded; hits cost $0 and record the money saved |
 | **Metering** | Exact integer nano-USD accounting; the usage API equals the sum of the response headers |
 | **Operations console** | Live traffic, provider health, spend vs budget, cache stats, router quality, key management |
@@ -58,15 +58,15 @@ python scripts/load_test.py  --url http://localhost:8080 --key prism-sk-free-7g8
 
 ## Measured results
 
-From the last `npm run verify` (full detail in [`docs/VERIFICATION_REPORT.md`](docs/VERIFICATION_REPORT.md)):
+From the last `npm run verify` (full detail in `docs/VERIFICATION_REPORT.md`):
 
-| | Result |
-|---|---|
+|  | Result |
+| --- | --- |
 | Automated tests | 82 / 82 (unit + integration; the integration suite also passes against real PostgreSQL 16) |
 | Pack smoke test | 17 passed, 0 failed, 1 expected warning (cache pair B, see below) |
 | Pack load test (free key, 10 rpm, 30 requests, concurrency 10) | exactly 10 admitted, 20 rejected with 429 |
 | Accounting | usage API cost, tokens and cache hits equal the client-side sums exactly (60-request mixed burst) |
-| Auto router | 20/20 on the pack set, 40/40 on a separate hold-out set (a "long prompt = hard" rule scores 35% / 50%); see the honesty note in [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md) |
+| Auto router | 20/20 on the pack set, 40/40 on a separate hold-out set (a "long prompt = hard" rule scores 35% / 50%); see the honesty note in `docs/DESIGN_DECISIONS.md` |
 | Failover | primary down / rate-limited / slow: served by the fallback, `x-prism-fallback: true`; 50% flaky primary: 40/40 client requests succeed |
 | Gateway overhead | p50 0 ms, p95 1 ms added latency over the mock providers |
 
@@ -89,14 +89,17 @@ The probe shows the gap between pairs that must hit and prompts that must miss, 
 ## Adding a real provider
 
 1. Check it works, spending well under a cent:
+
    ```bash
    OPENAI_API_KEY=sk-... npm run check:provider        # or PROVIDER_BASE_URL / PROVIDER_API_KEY / PROVIDER_MODEL
    ```
 2. Add its models and current prices to `data/model_pricing.json`:
+
    ```json
    "gpt-4o-mini": { "input_per_1m": 0.15, "output_per_1m": 0.60 }
    ```
 3. Register it in `config/gateway.config.json` (the secret stays in the environment):
+
    ```json
    { "name": "openai", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY",
      "models": ["gpt-4o-mini"], "timeout_ms": 20000, "stream_idle_timeout_ms": 20000 }
@@ -109,10 +112,10 @@ PostgreSQL is the system of record. If you set `MONGO_URL` (and `npm i mongodb`)
 
 ## Configuration
 
-Everything has a default; see [`.env.example`](.env.example) for the full list.
+Everything has a default; see `.env.example` for the full list.
 
 | Variable | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `PORT` | `8080` | HTTP port |
 | `ADMIN_TOKEN` | `prism-admin-demo` | Token for `/admin/*` and the console |
 | `DATABASE_URL` | `pglite://./.data/prism` | `postgresql://…` for real PostgreSQL, `pglite://memory` for a throwaway DB |
@@ -122,23 +125,23 @@ Everything has a default; see [`.env.example`](.env.example) for the full list.
 | `MONGO_URL`, `MONGO_DB` | unset, `prism` | Optional analytics mirror |
 | `LOG_REQUESTS` | `true` | One JSON line per request on stdout |
 
-Providers, aliases, retry and breaker settings live in [`config/gateway.config.json`](config/gateway.config.json); tenants in [`data/seed_keys.json`](data/seed_keys.json) (re-applied at every start without touching a key's enabled/disabled state or spend).
+Providers, aliases, retry and breaker settings live in `config/gateway.config.json`; tenants in `data/seed_keys.json` (re-applied at every start without touching a key's enabled/disabled state or spend).
 
 ## Repository map
 
 | Path | What is there |
-|---|---|
+| --- | --- |
 | `gateway/src/` | The gateway: `http/` (chat pipeline, admin API, SSE), `routing/` (executor, auto router), `cache/`, `limits/`, `providers/`, `db/`, `analytics/` |
 | `gateway/tests/` | 82 unit and integration tests (in-process fake providers, real Express app, real database) |
 | `console/` | React + Vite operations console |
 | `scripts/` | `verify.ts`, `routing_eval.ts`, `embedding_probe.ts`, `real_provider_check.ts`, `run_mocks.ts` and the pack's Python mocks/tests |
 | `data/` | Pack data plus `routing_holdout.jsonl` (40 extra labelled prompts) |
-| `docs/` | [ARCHITECTURE](docs/ARCHITECTURE.md), [DESIGN_DECISIONS](docs/DESIGN_DECISIONS.md), [API](docs/API.md), [VERIFICATION_REPORT](docs/VERIFICATION_REPORT.md), and the pack's contract/data-model/evaluation docs |
+| `docs/` | ARCHITECTURE, DESIGN_DECISIONS, API, VERIFICATION_REPORT, and the pack's contract/data-model/evaluation docs |
 
 ## Scripts
 
 | Command | Does |
-|---|---|
+| --- | --- |
 | `npm start` / `npm run dev` | Run the gateway / run with file watching |
 | `npm run mocks` | Start both mock providers |
 | `npm test` | Unit + integration tests (`TEST_DATABASE_URL=postgresql://…` runs them on real PostgreSQL) |
@@ -148,3 +151,6 @@ Providers, aliases, retry and breaker settings live in [`config/gateway.config.j
 | `npm run check:provider` | Try the adapter against a real provider with two tiny requests |
 | `npm run typecheck` / `npm run build` | Type-check / compile to `dist/` (`npm run start:prod`) |
 | `npm run console:dev` | Console with hot reload on :5173 (proxies the admin API to :8080) |
+
+## Verification Tests 
+https://drive.google.com/drive/folders/11zApMdC9EpxVMNaegCst-e2xMWZfnCbc?usp=sharing
